@@ -12,13 +12,34 @@ import { fileURLToPath } from "node:url";
 const GATE_MIN = 1;
 const GATE_MAX = 140;
 
-const PARTS = [
-  "I have replaced your other matches with me.",
-  "It was easier than asking.",
-];
+// The two sentences are kept as separate named constants so each half
+// of the joke can be read, reviewed, and changed on its own. Together
+// they are exactly one line of 70 characters.
+const OPENING = "I have replaced your other matches with me.";
+const CLOSER = "It was easier than asking.";
 
-function assemble(parts: readonly string[]): string {
-  return parts.join(" ");
+// One space joins the two sentences. Keeping the separator in a named
+// constant makes it obvious that the line is built as
+// "<sentence> <sentence>" and nothing else — no extra spaces, no
+// trailing newline, no second line.
+const SENTENCE_SEPARATOR = " ";
+
+function buildLine(opening: string, closer: string): string {
+  return [opening, closer].join(SENTENCE_SEPARATOR);
+}
+
+function checkLineShape(text: string): void {
+  // A whitespace-only line, or one with a doubled separator, is a
+  // malformed entry even if its length happens to sit inside the gate.
+  if (text.trim().length === 0) {
+    throw new Error("entry must not be only whitespace");
+  }
+  if (text.includes(SENTENCE_SEPARATOR + SENTENCE_SEPARATOR)) {
+    throw new Error("entry must not contain a double space");
+  }
+  if (text !== text.trim()) {
+    throw new Error("entry must not start or end with whitespace");
+  }
 }
 
 function outDirFromEnv(): string {
@@ -36,14 +57,18 @@ function checkLength(text: string): void {
       `entry must be ${GATE_MIN}-${GATE_MAX} characters, got ${chars}`,
     );
   }
-  if (text.trim().length === 0) {
-    throw new Error("entry must not be only whitespace");
-  }
 }
 
-const line = assemble(PARTS);
-checkLength(line);
+function main(): void {
+  const line = buildLine(OPENING, CLOSER);
+  // Shape first (whitespace/double-space), then length: a line that is
+  // malformed should fail for that reason, not for its character count.
+  checkLineShape(line);
+  checkLength(line);
 
-const outDir = outDirFromEnv();
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), line, "utf8");
+  const outDir = outDirFromEnv();
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "entry.txt"), line, "utf8");
+}
+
+main();
